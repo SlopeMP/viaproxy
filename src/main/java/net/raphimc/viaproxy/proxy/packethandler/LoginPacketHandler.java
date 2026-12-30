@@ -54,12 +54,55 @@ import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class LoginPacketHandler extends PacketHandler {
 
-    private static final KeyPair KEY_PAIR = CryptUtil.generateKeyPair();
+    private static volatile KeyPair keyPair;
     private static final Random RANDOM = new Random();
-    private static final ExecutorService HTTP_EXECUTOR = Executors.newWorkStealingPool(4);
+    private static volatile ExecutorService httpExecutor;
+
+    private static KeyPair keyPair() {
+        KeyPair pair = keyPair;
+        if (pair == null) {
+            synchronized (LoginPacketHandler.class) {
+                pair = keyPair;
+                if (pair == null) {
+                    keyPair = pair = CryptUtil.generateKeyPair();
+                }
+            }
+        }
+        return pair;
+    }
+
+    private static ExecutorService httpExecutor() {
+        ExecutorService executor = httpExecutor;
+        if (executor == null) {
+            synchronized (LoginPacketHandler.class) {
+                executor = httpExecutor;
+                if (executor == null) {
+                    httpExecutor = executor = Executors.newWorkStealingPool(4);
+                }
+            }
+        }
+        return executor;
+    }
+
+    public static void shutdownHttpExecutor() {
+        ExecutorService executor;
+        synchronized (LoginPacketHandler.class) {
+            executor = httpExecutor;
+            httpExecutor = null;
+        }
+        if (executor != null) {
+            executor.shutdownNow();
+            try {
+                executor.awaitTermination(2, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
 
     private final byte[] verifyToken = new byte[4];
     private LoginState loginState = LoginState.FIRST_PACKET;
@@ -96,7 +139,7 @@ public class LoginPacketHandler extends PacketHandler {
                     this.clientSalt = SessionKeys26_4.createSalt();
                     this.proxyConnection.getC2P().writeAndFlush(new S2CLoginHelloPacket(this.clientSalt, SessionKeys26_4.DEFAULT_SERVER_NAME, this.clientKeyPair.getPublic().getEncoded(), true)).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
                 } else {
-                    this.proxyConnection.getC2P().writeAndFlush(new S2CLoginHelloPacket("", KEY_PAIR.getPublic().getEncoded(), this.verifyToken, true)).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
+                    this.proxyConnection.getC2P().writeAndFlush(new S2CLoginHelloPacket("", keyPair().getPublic().getEncoded(), this.verifyToken, true)).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
                 }
             } else {
                 ViaProxy.EVENT_MANAGER.call(new ClientLoggedInEvent(this.proxyConnection));
@@ -123,7 +166,7 @@ public class LoginPacketHandler extends PacketHandler {
                 serverHash = sessionKeys.authenticationDigest();
             } else {
                 if (loginKeyPacket.encryptedNonce != null) {
-                    if (!Arrays.equals(this.verifyToken, CryptUtil.decryptData(KEY_PAIR.getPrivate(), loginKeyPacket.encryptedNonce))) {
+                    if (!Arrays.equals(this.verifyToken, CryptUtil.decryptData(keyPair().getPrivate(), loginKeyPacket.encryptedNonce))) {
                         Logger.u_err("auth", this.proxyConnection, "Invalid verify token");
                         this.proxyConnection.kickClient("§cInvalid verify token!");
                     }
@@ -135,12 +178,12 @@ public class LoginPacketHandler extends PacketHandler {
                     }
                 }
 
-                final SecretKey secretKey = CryptUtil.decryptSecretKey(KEY_PAIR.getPrivate(), loginKeyPacket.encryptedSecretKey);
+                final SecretKey secretKey = CryptUtil.decryptSecretKey(keyPair().getPrivate(), loginKeyPacket.encryptedSecretKey);
                 this.proxyConnection.getC2P().attr(MCPipeline.ENCRYPTION_ATTRIBUTE_KEY).set(new AESEncryption(secretKey));
-                serverHash = new BigInteger(CryptUtil.computeServerIdHash("", KEY_PAIR.getPublic(), secretKey)).toString(16);
+                serverHash = new BigInteger(CryptUtil.computeServerIdHash("", keyPair().getPublic(), secretKey)).toString(16);
             }
 
-            HTTP_EXECUTOR.submit(() -> {
+            httpExecutor().submit(() -> {
                 final String profileName = this.proxyConnection.getGameProfile().name();
                 try {
                     final ProfileResult profileResult = AuthLibServices.SESSION_SERVICE.hasJoinedServer(profileName, serverHash, null);
