@@ -27,7 +27,6 @@ import net.raphimc.netminecraft.packet.impl.configuration.S2CConfigCustomPayload
 import net.raphimc.netminecraft.packet.impl.play.C2SPlayCustomPayloadPacket;
 import net.raphimc.netminecraft.packet.impl.play.S2CPlayCustomPayloadPacket;
 import net.raphimc.viaproxy.ViaProxy;
-import net.raphimc.viaproxy.plugins.ViaProxyPlugin;
 import net.raphimc.viaproxy.proxy.session.ProxyConnection;
 import net.raphimc.viaproxy.proxy.util.CloseAndReturn;
 import net.raphimc.viaproxy.util.logging.JLoggerToSLF4J;
@@ -92,13 +91,6 @@ public class ViaProxyViaVersionPlatform extends UserConnectionViaVersionPlatform
         root.addProperty("impl_version", ViaProxy.IMPL_VERSION);
 
         final JsonArray plugins = new JsonArray();
-        for (ViaProxyPlugin plugin : ViaProxy.getPluginManager().getPlugins()) {
-            final JsonObject pluginObj = new JsonObject();
-            pluginObj.addProperty("name", plugin.getName());
-            pluginObj.addProperty("version", plugin.getVersion());
-            pluginObj.addProperty("author", plugin.getAuthor());
-            plugins.add(pluginObj);
-        }
         root.add("plugins", plugins);
 
         return root;

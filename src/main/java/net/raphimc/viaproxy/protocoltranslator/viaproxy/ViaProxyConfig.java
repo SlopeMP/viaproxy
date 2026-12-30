@@ -40,7 +40,6 @@ import java.util.Map;
 @Migrator(from = 1, to = 2, migrator = ViaProxyConfig.Migrator1To2.class)
 public class ViaProxyConfig {
 
-    private ConfigContext<ViaProxyConfig> configContext;
 
     @Option("frontend")
     @Description("These options affect the behavior of the proxy related to client connections.")
@@ -58,23 +57,8 @@ public class ViaProxyConfig {
     @Description("These options are for advanced users and typically shouldn't be changed.")
     private final Advanced advanced = new Advanced();
 
-    public static ViaProxyConfig create(final File configFile) {
-        final ConfigLoader<ViaProxyConfig> configLoader = new ConfigLoader<>(ViaProxyConfig.class);
-        configLoader.getConfigOptions().setRewriteConfig(true).setDeserializerExceptionHandler((option, exception) -> Logger.LOGGER.warn("Failed to deserialize option '{}'. Resetting it. Error: {}", option, exception.getMessage()));
-        try {
-            return configLoader.load(ConfigProvider.file(configFile)).getConfigInstance();
-        } catch (Throwable e) {
-            throw new RuntimeException("Failed to load config", e);
-        }
-    }
-
-    public void save() {
-        try {
-            this.configContext.save();
-        } catch (Throwable e) {
-            throw new RuntimeException("Failed to save config", e);
-        }
-    }
+    // The parent supplies the configuration in memory.
+    public void save() {}
 
     public Frontend getFrontend() {
         return this.frontend;

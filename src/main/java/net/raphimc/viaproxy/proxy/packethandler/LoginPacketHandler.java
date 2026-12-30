@@ -88,7 +88,7 @@ public class LoginPacketHandler extends PacketHandler {
             }
 
             proxyConnection.setLoginHelloPacket(loginHelloPacket);
-            if (loginHelloPacket.uuid != null) {
+            if (ViaProxy.getConfig().getFrontend().isOnlineMode() && loginHelloPacket.uuid != null) {
                 proxyConnection.setGameProfile(new GameProfile(loginHelloPacket.uuid, loginHelloPacket.name));
             } else {
                 proxyConnection.setGameProfile(new GameProfile(GameProfileUtil.getOfflinePlayerUuid(loginHelloPacket.name), loginHelloPacket.name));

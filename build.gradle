@@ -1,17 +1,3 @@
-plugins {
-    id "java"
-    id "base.base-conventions"
-    id "base.application-conventions"
-    id "base.fill-build-constants"
-    id "viaproxy.publishing-conventions"
-    id "net.raphimc.class-token-replacer" version "1.1.7"
-    id "xyz.wagyourtail.jvmdowngrader" version "2.0.1"
-}
-
-configurations {
-    includeInJarJ8
-}
-
 repositories {
     maven {
         name = "ViaVersion"
@@ -42,92 +28,50 @@ repositories {
 }
 
 dependencies {
-    includeInJar "com.viaversion:viaversion-common:5.13.3-SNAPSHOT"
-    includeInJar "com.viaversion:viabackwards-common:5.13.3-SNAPSHOT"
-    includeInJar "com.viaversion:viarewind-common:4.2.2-SNAPSHOT"
-    includeInJar "net.raphimc:ViaLegacy:3.1.1-SNAPSHOT"
-    includeInJar "com.viaversion:viaaprilfools-common:4.3.1-SNAPSHOT"
+    api "org.slf4j:slf4j-api:2.0.20"
+    api "com.viaversion:viaversion-common:5.13.3-SNAPSHOT"
+    api "com.viaversion:viabackwards-common:5.13.3-SNAPSHOT"
+    api "com.viaversion:viarewind-common:4.2.2-SNAPSHOT"
+    api "net.raphimc:ViaLegacy:3.1.1-SNAPSHOT"
+    api "com.viaversion:viaaprilfools-common:4.3.1-SNAPSHOT"
 
-    includeInJar "com.google.guava:guava:33.8.0-jre"
-    includeInJar "com.google.code.gson:gson:2.15.0"
-    includeInJar "com.formdev:flatlaf:3.8"
-    includeInJar "com.formdev:flatlaf-extras:3.8"
-    includeInJar "org.apache.commons:commons-lang3:3.22.0"
-    includeInJar "commons-io:commons-io:2.22.0"
-    includeInJar "com.vdurmont:semver4j:3.1.0"
-    includeInJar "org.apache.logging.log4j:log4j-core:2.26.1"
-    includeInJar "org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1"
-    includeInJar "org.jline:jansi:4.7.1"
-    includeInJar "com.mojang:brigadier:1.3.10"
-    includeInJar("com.mojang:authlib:9.0.75") {
+    api "com.google.guava:guava:33.8.0-jre"
+    api "com.google.code.gson:gson:2.15.0"
+    api "org.apache.commons:commons-lang3:3.22.0"
+    api "commons-io:commons-io:2.22.0"
+    api "org.apache.logging.log4j:log4j-core:2.26.1"
+    api("com.mojang:authlib:9.0.75") {
         transitive = false
     }
-    includeInJar "net.lenni0451.classtransform:mixinstranslator:1.15.2-20261211.190714-2"
-    includeInJar "net.lenni0451.classtransform:mixinsdummy:1.15.2-20261211.190714-2"
-    includeInJar "net.lenni0451.classtransform:additionalclassprovider:1.15.2-20261211.190714-2"
-    includeInJar "net.lenni0451:Reflect:1.6.4"
-    includeInJar "net.lenni0451:LambdaEvents:2.4.2"
-    includeInJar("net.lenni0451:MCPing:1.4.5-20260920.192552-4") {
+    api "net.lenni0451.classtransform:mixinstranslator:1.15.2-20261211.190714-2"
+    api "net.lenni0451.classtransform:mixinsdummy:1.15.2-20261211.190714-2"
+    api "net.lenni0451.classtransform:additionalclassprovider:1.15.2-20261211.190714-2"
+    api "net.lenni0451:Reflect:1.6.4"
+    api "net.lenni0451:LambdaEvents:2.4.2"
+    api("net.lenni0451:MCPing:1.4.5-20260920.192552-4") {
         exclude group: "com.google.code.gson", module: "gson"
     }
-    includeInJar "net.lenni0451.commons:swing:1.9.2"
-    includeInJar "net.lenni0451.commons:brigadier:1.9.2"
-    includeInJar "net.lenni0451.commons:unchecked:1.9.2"
-    includeInJar("net.raphimc.netminecraft:core:3.1.9") {
+    api "net.lenni0451.commons:unchecked:1.9.2"
+    api("net.raphimc.netminecraft:core:3.1.9") {
         transitive = false
     }
-    includeInJar("net.raphimc.netminecraft:packets:3.1.9") {
+    api("net.raphimc.netminecraft:packets:3.1.9") {
         transitive = false
     }
-    includeInJar "net.lenni0451.mcstructs:text:3.3.2"
-    includeInJar "io.netty:netty-handler-proxy:4.2.22.Final"
-    includeInJar "io.netty:netty-codec-haproxy:4.2.22.Final"
-    ["linux-aarch_64", "linux-riscv64", "linux-x86_64"].each {
-        includeInJar "io.netty:netty-transport-native-epoll:4.2.22.Final:$it"
-        includeInJar "io.netty:netty-transport-native-io_uring:4.2.22.Final:$it"
-    }
-    ["osx-aarch_64", "osx-x86_64"].each {
-        includeInJar "io.netty:netty-transport-native-kqueue:4.2.22.Final:$it"
-    }
-    includeInJar("net.raphimc:MinecraftAuth:5.0.3-20260923.192703-2") {
+    api "net.lenni0451.mcstructs:text:3.3.2"
+    api "io.netty:netty-handler-proxy:4.2.22.Final"
+    api "io.netty:netty-codec-haproxy:4.2.22.Final"
+    api("net.raphimc:MinecraftAuth:5.0.3-20260923.192703-2") {
         exclude group: "com.google.code.gson", module: "gson"
     }
-    includeInJar "gs.mclo:api:6.2.1"
-    includeInJar "net.lenni0451.optconfig:cli:2.0.1-20261211.193424-2"
+    api "net.lenni0451.optconfig:cli:2.0.1-20261211.193424-2"
 
-    includeInJarJ8(compileOnly("xyz.wagyourtail.jvmdowngrader:jvmdowngrader:2.0.1"))
-    includeInJarJ8 "xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:2.0.1:downgraded-8"
 }
 
-application {
-    mainClass = "net.raphimc.viaproxy.ViaProxy"
+apply plugin: 'com.gradleup.shadow'
+shadowJar {
+    archiveFileName = 'proxy.jar'
+    mergeServiceFiles()
+    filesMatching('META-INF/services/**') { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', '**/module-info.class'
 }
-
-jar {
-    manifest {
-        attributes(
-                "Launcher-Agent-Class": application.mainClass
-        )
-    }
-}
-
-downgradeJar {
-    dependsOn(configurations.includeInJarJ8)
-    from {
-        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        configurations.includeInJarJ8.collect {
-            zipTree(it)
-        }
-    } {
-        exclude "META-INF/*.RSA", "META-INF/*.SF", "META-INF/*.DSA"
-    }
-
-    downgradeTo = JavaVersion.VERSION_1_8
-    multiReleaseOriginal = true
-    ignoreWarningsIn.add("net/lenni0451/commons/httpclient/executor/HttpClientExecutor")
-    archiveClassifier = null
-    archiveVersion = project.version + "+java8"
-}
-build.finalizedBy("downgradeJar")
-
-tasks.javadoc.enabled = false

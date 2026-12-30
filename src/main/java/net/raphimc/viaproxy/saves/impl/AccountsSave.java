@@ -22,7 +22,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.lenni0451.reflect.Classes;
 import net.raphimc.viaproxy.ViaProxy;
-import net.raphimc.viaproxy.plugins.ViaProxyPlugin;
 import net.raphimc.viaproxy.saves.AbstractSave;
 import net.raphimc.viaproxy.saves.impl.accounts.Account;
 import net.raphimc.viaproxy.saves.impl.accounts.OfflineAccount;
@@ -45,7 +44,6 @@ public class AccountsSave extends AbstractSave {
     public void load(JsonElement jsonElement) throws Exception {
         final List<ClassLoader> classLoaders = new ArrayList<>();
         classLoaders.add(ViaProxy.class.getClassLoader());
-        classLoaders.addAll(ViaProxy.getPluginManager().getPlugins().stream().map(ViaProxyPlugin::getClassLoader).toList());
 
         this.accounts.clear();
         for (JsonElement element : jsonElement.getAsJsonArray()) {

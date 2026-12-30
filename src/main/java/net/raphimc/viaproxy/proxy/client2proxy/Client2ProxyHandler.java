@@ -246,9 +246,6 @@ public class Client2ProxyHandler extends SimpleChannelInboundHandler<Packet> {
         if (ViaProxy.getConfig().getProxy().shouldFakeAcceptResourcePacks() && serverVersion.newerThanOrEqualTo(LegacyProtocolVersion.r1_3_1tor1_3_2)) {
             this.proxyConnection.getPacketHandlers().add(new ResourcePackSpooferPacketHandler(this.proxyConnection));
         }
-        if (clientVersion.newerThanOrEqualTo(ProtocolVersion.v1_8)) {
-            this.proxyConnection.getPacketHandlers().add(new BrandCustomPayloadPacketHandler(this.proxyConnection));
-        }
         this.proxyConnection.getPacketHandlers().add(new CompressionPacketHandler(this.proxyConnection));
         this.proxyConnection.getPacketHandlers().add(new LoginPacketHandler(this.proxyConnection));
         this.proxyConnection.getPacketHandlers().add(new DisconnectPacketHandler(this.proxyConnection));
@@ -263,9 +260,6 @@ public class Client2ProxyHandler extends SimpleChannelInboundHandler<Packet> {
         }
         if (!ViaProxy.getConfig().getFrontend().getResourcePackUrl().isBlank()) {
             this.proxyConnection.getPacketHandlers().add(new ResourcePackPacketHandler(this.proxyConnection));
-        }
-        if (Via.getConfig().sendPlayerDetails() || Via.getConfig().sendServerDetails()) {
-            this.proxyConnection.getPacketHandlers().add(new ViaVersionConnectionDetailsPacketHandler(this.proxyConnection));
         }
         this.proxyConnection.getPacketHandlers().add(new UnexpectedPacketHandler(this.proxyConnection));
 

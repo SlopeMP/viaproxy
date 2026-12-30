@@ -23,7 +23,6 @@ import net.raphimc.viaproxy.util.AddressUtil;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.config.plugins.util.PluginManager;
-import org.jline.jansi.AnsiConsole;
 
 import java.io.PrintStream;
 import java.net.SocketAddress;
@@ -40,11 +39,6 @@ public class Logger {
     public static final PrintStream SYSOUT = System.out;
     public static final PrintStream SYSERR = System.err;
 
-    public static void setup() {
-        AnsiConsole.systemInstall();
-        System.setErr(new LoggerPrintStream("STDERR", SYSERR));
-        System.setOut(new LoggerPrintStream("STDOUT", SYSOUT));
-    }
 
     public static void u_info(final String title, final ProxyConnection proxyConnection, final String msg) {
         u_log(Level.INFO, title, proxyConnection, msg);

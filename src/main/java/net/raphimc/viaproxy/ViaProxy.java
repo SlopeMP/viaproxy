@@ -26,259 +26,61 @@ import io.netty.util.internal.PlatformDependent;
 import net.lenni0451.classtransform.TransformerManager;
 import net.lenni0451.classtransform.additionalclassprovider.GuavaClassPathProvider;
 import net.lenni0451.classtransform.mixinstranslator.MixinsTranslator;
-import net.lenni0451.classtransform.utils.loader.EnumLoaderPriority;
-import net.lenni0451.classtransform.utils.loader.InjectionClassLoader;
-import net.lenni0451.classtransform.utils.tree.IClassProvider;
 import net.lenni0451.lambdaevents.LambdaManager;
 import net.lenni0451.lambdaevents.generator.LambdaMetaFactoryGenerator;
-import net.lenni0451.reflect.Agents;
-import net.lenni0451.reflect.ClassLoaders;
 import net.lenni0451.reflect.JavaBypass;
-import net.lenni0451.reflect.Methods;
 import net.raphimc.netminecraft.constants.MCPipeline;
 import net.raphimc.netminecraft.netty.connection.NetServer;
-import net.raphimc.viaproxy.cli.ConsoleHandler;
-import net.raphimc.viaproxy.plugins.PluginManager;
 import net.raphimc.viaproxy.plugins.events.Client2ProxyHandlerCreationEvent;
 import net.raphimc.viaproxy.plugins.events.ProxyStartEvent;
 import net.raphimc.viaproxy.plugins.events.ProxyStopEvent;
 import net.raphimc.viaproxy.plugins.events.ViaProxyLoadedEvent;
 import net.raphimc.viaproxy.protocoltranslator.ProtocolTranslator;
-import net.raphimc.viaproxy.protocoltranslator.viaproxy.ViaProxyCLIConfig;
 import net.raphimc.viaproxy.protocoltranslator.viaproxy.ViaProxyConfig;
 import net.raphimc.viaproxy.proxy.client2proxy.Client2ProxyChannelInitializer;
 import net.raphimc.viaproxy.proxy.client2proxy.Client2ProxyHandler;
 import net.raphimc.viaproxy.proxy.session.ProxyConnection;
 import net.raphimc.viaproxy.saves.SaveManager;
-import net.raphimc.viaproxy.tasks.SystemRequirementsCheck;
-import net.raphimc.viaproxy.tasks.UpdateCheckTask;
-import net.raphimc.viaproxy.ui.SplashScreen;
-import net.raphimc.viaproxy.ui.ViaProxyWindow;
 import net.raphimc.viaproxy.util.AddressUtil;
-import net.raphimc.viaproxy.util.ClassLoaderPriorityUtil;
-import net.raphimc.viaproxy.util.JarUtil;
 import net.raphimc.viaproxy.util.logging.Logger;
 
-import javax.swing.*;
-import java.awt.*;
 import java.io.File;
-import java.io.IOException;
 import java.lang.instrument.Instrumentation;
-import java.lang.reflect.InvocationTargetException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 
 public class ViaProxy {
 
-    public static final String VERSION = "${version}";
-    public static final String IMPL_VERSION = "git-ViaProxy-${version}:${commit_hash}";
+    public static final String VERSION = "3.5.2-SNAPSHOT";
+    public static final String IMPL_VERSION = "embedded";
 
     public static final LambdaManager EVENT_MANAGER = LambdaManager.threadSafe(new LambdaMetaFactoryGenerator(JavaBypass.TRUSTED_LOOKUP));
     private static /*final*/ File CWD;
-    private static /*final*/ PluginManager PLUGIN_MANAGER;
     private static /*final*/ SaveManager SAVE_MANAGER;
     private static /*final*/ ViaProxyConfig CONFIG;
     private static /*final*/ ChannelGroup CLIENT_CHANNELS;
 
-    private static Instrumentation instrumentation;
     private static NetServer currentProxyServer;
-    private static ViaProxyWindow viaProxyWindow;
-    private static JFrame foregroundWindow;
 
-    public static void agentmain(final String args, final Instrumentation instrumentation) {
-        ViaProxy.instrumentation = instrumentation;
-    }
-
-    public static void main(String[] args) throws Throwable {
-        final IClassProvider classProvider = new GuavaClassPathProvider();
-        final TransformerManager transformerManager = new TransformerManager(classProvider);
-        transformerManager.addTransformerPreprocessor(new MixinsTranslator());
-        transformerManager.addTransformer("net.raphimc.viaproxy.injection.mixins.**");
-        if (instrumentation != null) {
-            transformerManager.hookInstrumentation(instrumentation);
-            injectedMain("Launcher Agent", args);
-            return;
-        }
-        try {
-            transformerManager.hookInstrumentation(Agents.getInstrumentation());
-        } catch (Throwable t) {
-            final InjectionClassLoader injectionClassLoader = new InjectionClassLoader(transformerManager, ClassLoaders.getSystemClassPath());
-            injectionClassLoader.setPriority(EnumLoaderPriority.PARENT_FIRST);
-            Thread.currentThread().setContextClassLoader(injectionClassLoader);
-            Methods.invoke(null, Methods.getDeclaredMethod(injectionClassLoader.loadClass(ViaProxy.class.getName()), "injectedMain", String.class, String[].class), "Injection ClassLoader", args);
-            return;
-        }
-        injectedMain("Runtime Agent", args);
-    }
-
-    public static void injectedMain(final String injectionMethod, final String[] args) throws InterruptedException, IOException, InvocationTargetException {
-        final boolean useUI = args.length == 0 && !GraphicsEnvironment.isHeadless();
-        final boolean useConfig = args.length == 2 && args[0].equals("config");
-        final boolean useCLI = args.length > 0 && args[0].equals("cli");
-
-        final List<File> potentialCwds = new ArrayList<>();
-        if (System.getenv("VP_RUN_DIR") != null) {
-            potentialCwds.add(new File(System.getenv("VP_RUN_DIR")));
-        }
-        potentialCwds.add(new File(System.getProperty("user.dir")));
-        potentialCwds.add(new File("."));
-        JarUtil.getJarFile().map(File::getParentFile).ifPresent(potentialCwds::add);
-
-        final List<File> failedCwds = new ArrayList<>();
-        for (File potentialCwd : potentialCwds) {
-            if (potentialCwd.isDirectory()) {
-                if (Files.isWritable(potentialCwd.toPath())) {
-                    CWD = potentialCwd;
-                    break;
-                }
-            }
-            failedCwds.add(potentialCwd);
-        }
-        if (CWD == null) { // Backup strategy for weird permission setups: Attempt to write a dummy file to check if the directory is writable
-            for (File potentialCwd : potentialCwds) {
-                if (potentialCwd.isDirectory()) {
-                    try {
-                        final Path testFile = new File(potentialCwd, "viaproxy_writable_test.txt").toPath();
-                        Files.deleteIfExists(testFile);
-                        Files.writeString(testFile, "This is just a test. This file can be deleted.");
-                        Files.deleteIfExists(testFile);
-                        CWD = potentialCwd;
-                        break;
-                    } catch (IOException ignored) {
-                    }
-                }
-            }
-        }
-        if (CWD != null) {
-            System.setProperty("user.dir", CWD.getAbsolutePath());
-        } else if (useUI) {
-            JOptionPane.showMessageDialog(null, "Could not find a suitable directory to use as working directory. Make sure that the current folder is writeable.", "ViaProxy", JOptionPane.ERROR_MESSAGE);
-            System.exit(1);
-        } else {
-            System.err.println("Could not find a suitable directory to use as working directory. Make sure that the current folder is writeable.");
-            System.err.println("Attempted to use the following directories:");
-            for (File failedCwd : failedCwds) {
-                System.err.println("\t- " + failedCwd.getAbsolutePath());
-            }
-            System.exit(1);
-        }
-
-        Logger.setup();
-        if (!useUI && !useConfig && !useCLI) {
-            final String fileName = JarUtil.getJarFile().map(File::getName).orElse("ViaProxy.jar");
-            Logger.LOGGER.info("Usage: java -jar {} | Starts ViaProxy in graphical mode if available", fileName);
-            Logger.LOGGER.info("Usage: java -jar {} config <config file> | Starts ViaProxy with the specified config file", fileName);
-            Logger.LOGGER.info("Usage: java -jar {} cli --help | Starts ViaProxy in CLI mode", fileName);
-            System.exit(1);
-        }
-
-        Logger.LOGGER.info("Initializing ViaProxy {} v{} ({}) (Injected using {})...", useUI ? "GUI" : "CLI", VERSION, IMPL_VERSION, injectionMethod);
-        Logger.LOGGER.info("Using java version: {} {} ({}) on {}", System.getProperty("java.vm.name"), System.getProperty("java.version"), System.getProperty("java.vendor"), System.getProperty("os.name"));
-        Logger.LOGGER.info("Available memory (bytes): {}", Runtime.getRuntime().maxMemory());
-        Logger.LOGGER.info("Working directory: {}", CWD.getAbsolutePath());
-        if (!failedCwds.isEmpty()) {
-            Logger.LOGGER.warn("Failed to use the following directories as working directory:");
-            for (File failedCwd : failedCwds) {
-                Logger.LOGGER.warn("\t- {}", failedCwd.getAbsolutePath());
-            }
-        }
-        if (System.getProperty("ignoreSystemRequirements") == null) {
-            SystemRequirementsCheck.run(useUI);
-        }
-
-        final SplashScreen splashScreen;
-        final Consumer<String> progressConsumer;
-        if (useUI) {
-            final float progressStep = 1F / 7F;
-            foregroundWindow = splashScreen = new SplashScreen();
-            progressConsumer = (text) -> {
-                splashScreen.setProgress(splashScreen.getProgress() + progressStep);
-                splashScreen.setText(text);
-            };
-            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
-                ViaProxyWindow.showException(e);
-                System.exit(1);
-            });
-        } else {
-            splashScreen = null;
-            progressConsumer = text -> {
-            };
-        }
-        progressConsumer.accept("Initializing ViaProxy");
-
-        ConsoleHandler.hookConsole();
-        ViaProxy.loadNetty();
-        ClassLoaderPriorityUtil.loadOverridingJars();
-
-        progressConsumer.accept("Loading Plugins");
-        PLUGIN_MANAGER = new PluginManager();
-        progressConsumer.accept("Loading Protocol Translators");
+    public static void initialize(File directory, Instrumentation instrumentation,
+                                  java.net.InetSocketAddress frontend, io.netty.channel.local.LocalAddress backend,
+                                  int protocol, boolean online, boolean bungee, boolean haproxy) {
+        CWD = directory;
+        final TransformerManager transformers = new TransformerManager(new GuavaClassPathProvider());
+        transformers.addTransformerPreprocessor(new MixinsTranslator());
+        transformers.addTransformer("net.raphimc.viaproxy.injection.mixins.**");
+        transformers.hookInstrumentation(instrumentation);
+        loadNetty();
         ProtocolTranslator.init();
-        progressConsumer.accept("Loading Saves");
         SAVE_MANAGER = new SaveManager();
-        progressConsumer.accept("Loading Config");
-        final File viaProxyConfigFile;
-        if (useConfig) {
-            final File absoluteConfigFile = new File(args[1]);
-            if (absoluteConfigFile.isAbsolute()) {
-                viaProxyConfigFile = absoluteConfigFile;
-            } else {
-                viaProxyConfigFile = new File(ViaProxy.getCwd(), args[1]);
-            }
-        } else {
-            viaProxyConfigFile = new File(ViaProxy.getCwd(), "viaproxy.yml");
-        }
-        final boolean firstStart = !viaProxyConfigFile.exists();
-        if (useCLI) {
-            CONFIG = ViaProxyCLIConfig.create(viaProxyConfigFile);
-        } else {
-            CONFIG = ViaProxyConfig.create(viaProxyConfigFile);
-        }
-
-        if (useUI) {
-            progressConsumer.accept("Loading GUI");
-            SwingUtilities.invokeAndWait(() -> {
-                try {
-                    foregroundWindow = viaProxyWindow = new ViaProxyWindow();
-                    progressConsumer.accept("Done");
-                    splashScreen.dispose();
-                } catch (Throwable e) {
-                    Logger.LOGGER.fatal("Failed to initialize UI", e);
-                    System.exit(1);
-                }
-            });
-            if (System.getProperty("skipUpdateCheck") == null) {
-                CompletableFuture.runAsync(new UpdateCheckTask(true));
-            }
-            EVENT_MANAGER.call(new ViaProxyLoadedEvent());
-            Logger.LOGGER.info("ViaProxy started successfully!");
-        } else {
-            if (useCLI) {
-                final String[] cliArgs = new String[args.length - 1];
-                System.arraycopy(args, 1, cliArgs, 0, cliArgs.length);
-                try {
-                    ((ViaProxyCLIConfig) CONFIG).loadFromArguments(cliArgs);
-                } catch (Throwable e) {
-                    throw new RuntimeException("Failed to load CLI arguments", e);
-                }
-            } else if (firstStart) {
-                Logger.LOGGER.info("This is the first start of ViaProxy. Please configure the settings in the {} file and restart ViaProxy.", viaProxyConfigFile.getName());
-                System.exit(0);
-            }
-
-            if (System.getProperty("skipUpdateCheck") == null) {
-                CompletableFuture.runAsync(new UpdateCheckTask(false));
-            }
-            EVENT_MANAGER.call(new ViaProxyLoadedEvent());
-            Logger.LOGGER.info("ViaProxy started successfully!");
-            ViaProxy.startProxy();
-
-            Thread.sleep(Integer.MAX_VALUE);
-        }
+        CONFIG = new ViaProxyConfig();
+        CONFIG.getFrontend().setBindAddress(frontend);
+        CONFIG.getFrontend().setOnlineMode(online);
+        CONFIG.getFrontend().setHaProxy(haproxy);
+        CONFIG.getBackend().setAddress(backend);
+        CONFIG.getBackend().setVersion(com.viaversion.viaversion.api.protocol.version.ProtocolVersion.getProtocol(protocol));
+        CONFIG.getProxy().setPassthroughBungeeCordPlayerInfo(bungee);
+        CONFIG.getProxy().setRewriteTransferPackets(false);
+        CONFIG.getProxy().setRewriteHandshakePacket(false);
+        EVENT_MANAGER.call(new ViaProxyLoadedEvent());
     }
 
     public static void startProxy() {
@@ -307,7 +109,7 @@ public class ViaProxy {
 
             for (Channel channel : CLIENT_CHANNELS) {
                 try {
-                    ProxyConnection.fromChannel(channel).kickClient("§cViaProxy has been stopped");
+                    ProxyConnection.fromChannel(channel).kickClient("§cServer stopping");
                 } catch (Throwable ignored) {
                 }
             }
@@ -327,10 +129,6 @@ public class ViaProxy {
         return CWD;
     }
 
-    public static PluginManager getPluginManager() {
-        return PLUGIN_MANAGER;
-    }
-
     public static SaveManager getSaveManager() {
         return SAVE_MANAGER;
     }
@@ -345,14 +143,6 @@ public class ViaProxy {
 
     public static NetServer getCurrentProxyServer() {
         return currentProxyServer;
-    }
-
-    public static ViaProxyWindow getViaProxyWindow() {
-        return viaProxyWindow;
-    }
-
-    public static JFrame getForegroundWindow() {
-        return foregroundWindow;
     }
 
 }

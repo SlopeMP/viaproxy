@@ -96,13 +96,20 @@ public class ProxyConnection extends NetClient {
     public void initialize(final TransportType transportType, final Bootstrap bootstrap) {
         bootstrap.option(ChannelOption.CONNECT_TIMEOUT_MILLIS, ViaProxy.getConfig().getBackend().getConnectTimeout());
         bootstrap.attr(PROXY_CONNECTION_ATTRIBUTE_KEY, this);
-        super.initialize(transportType, bootstrap);
+        bootstrap.group(net.raphimc.netminecraft.util.EventLoops.getClientEventLoop(TransportType.LOCAL))
+                .channel(io.netty.channel.local.LocalChannel.class)
+                .handler(channelInitializer);
+        channelFuture = bootstrap.register().syncUninterruptibly();
     }
 
     public ChannelFuture connectToServer(final SocketAddress serverAddress, final ProtocolVersion targetVersion) {
         this.serverAddress = serverAddress;
         this.serverVersion = targetVersion;
-        return super.connect(serverAddress);
+        if (!(serverAddress instanceof io.netty.channel.local.LocalAddress)) {
+            throw new IllegalArgumentException("Expected local Minestom backend");
+        }
+        initialize(TransportType.LOCAL, new Bootstrap());
+        return getChannel().connect(serverAddress);
     }
 
     public Channel getC2P() {
