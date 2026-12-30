@@ -27,7 +27,6 @@ import net.raphimc.netminecraft.packet.impl.login.C2SLoginAcknowledgedPacket;
 import net.raphimc.netminecraft.packet.impl.login.S2CLoginCompressionPacket;
 import net.raphimc.netminecraft.packet.impl.login.S2CLoginGameProfilePacket;
 import net.raphimc.netminecraft.packet.impl.play.S2CPlaySetCompressionPacket;
-import net.raphimc.viaproxy.ViaProxy;
 import net.raphimc.viaproxy.proxy.session.ProxyConnection;
 import net.raphimc.viaproxy.proxy.util.ChannelUtil;
 
@@ -73,7 +72,7 @@ public class CompressionPacketHandler extends PacketHandler {
             if (this.proxyConnection.getClientVersion().newerThanOrEqualTo(ProtocolVersion.v26_4)) {
                 this.serverOptions = loginGameProfilePacket.options;
                 Via.getManager().getProviders().get(ConnectionOptionsProvider.class).applyInbound(this.proxyConnection.getUserConnection(), this.serverOptions, this.serverCompressionThreshold);
-                this.clientCompressionThreshold = ViaProxy.getConfig().getFrontend().getCompressionThreshold();
+                this.clientCompressionThreshold = 256;
                 loginGameProfilePacket.options = 0;
                 if (this.clientCompressionThreshold >= 0) {
                     this.proxyConnection.getC2P().writeAndFlush(new S2CLoginCompressionPacket(this.clientCompressionThreshold)).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
@@ -82,7 +81,7 @@ public class CompressionPacketHandler extends PacketHandler {
                 return true;
             }
             if (this.proxyConnection.getClientVersion().newerThanOrEqualTo(ProtocolVersion.v1_8)) {
-                final int compressionThreshold = ViaProxy.getConfig().getFrontend().getCompressionThreshold();
+                final int compressionThreshold = 256;
                 if (compressionThreshold > -1 && this.proxyConnection.getC2P().attr(MCPipeline.COMPRESSION_THRESHOLD_ATTRIBUTE_KEY).get() == -1) {
                     ChannelUtil.disableAutoRead(this.proxyConnection.getChannel());
                     this.proxyConnection.getC2P().writeAndFlush(new S2CLoginCompressionPacket(compressionThreshold)).addListeners(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE, (ChannelFutureListener) f -> {

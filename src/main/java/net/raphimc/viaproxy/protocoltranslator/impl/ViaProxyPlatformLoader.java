@@ -17,18 +17,13 @@
  */
 package net.raphimc.viaproxy.protocoltranslator.impl;
 
-import com.viaversion.viabackwards.protocol.v1_20_5to1_20_3.provider.TransferProvider;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.platform.ViaPlatformLoader;
 import com.viaversion.viaversion.api.protocol.version.VersionProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.CompressionProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.provider.ConnectionOptionsProvider;
-import com.viaversion.viaversion.protocols.v26_3to26_4.provider.KeyExchangeProvider;
-import com.viaversion.viaversion.protocols.v26_3to26_4.provider.LegacyKeyExchangeProvider;
 import net.raphimc.vialegacy.protocol.classic.c0_28_30toa1_0_15.provider.ClassicCustomCommandProvider;
-import net.raphimc.vialegacy.protocol.classic.c0_28_30toa1_0_15.provider.ClassicMpPassProvider;
 import net.raphimc.vialegacy.protocol.classic.c0_28_30toa1_0_15.provider.ClassicWorldHeightProvider;
-import net.raphimc.vialegacy.protocol.release.r1_2_4_5tor1_3_1_2.provider.OldAuthProvider;
 import net.raphimc.vialegacy.protocol.release.r1_6_4tor1_7_2_5.provider.EncryptionProvider;
 import net.raphimc.vialegacy.protocol.release.r1_7_6_10tor1_8.provider.GameProfileFetcher;
 import net.raphimc.viaproxy.ViaProxy;
@@ -43,19 +38,14 @@ public class ViaProxyPlatformLoader implements ViaPlatformLoader {
         Via.getManager().getProviders().use(VersionProvider.class, new ViaProxyVersionProvider());
         Via.getManager().getProviders().use(CompressionProvider.class, new ViaProxyCompressionProvider());
         Via.getManager().getProviders().use(ConnectionOptionsProvider.class, new ViaProxyConnectionOptionsProvider());
-        Via.getManager().getProviders().use(KeyExchangeProvider.class, new ViaProxyKeyExchangeProvider());
-        Via.getManager().getProviders().use(LegacyKeyExchangeProvider.class, new ViaProxyLegacyKeyExchangeProvider());
 
         // ViaBackwards
-        Via.getManager().getProviders().use(TransferProvider.class, new ViaProxyTransferProvider());
 
         // ViaLegacy
         Via.getManager().getProviders().use(GameProfileFetcher.class, new ViaProxyGameProfileFetcher());
         Via.getManager().getProviders().use(EncryptionProvider.class, new ViaProxyEncryptionProvider());
-        Via.getManager().getProviders().use(OldAuthProvider.class, new ViaProxyOldAuthProvider());
         Via.getManager().getProviders().use(ClassicWorldHeightProvider.class, new ViaProxyClassicWorldHeightProvider());
         Via.getManager().getProviders().use(ClassicCustomCommandProvider.class, new ViaProxyClassicCustomCommandProvider());
-        Via.getManager().getProviders().use(ClassicMpPassProvider.class, new ViaProxyClassicMPPassProvider());
 
         // ViaProxy plugins
         ViaProxy.EVENT_MANAGER.call(new ViaLoadingEvent());

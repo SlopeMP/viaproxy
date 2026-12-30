@@ -20,7 +20,6 @@ package net.raphimc.viaproxy.proxy.util;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
-import net.raphimc.viaproxy.ViaProxy;
 import net.raphimc.viaproxy.proxy.session.ProxyConnection;
 import net.raphimc.viaproxy.util.logging.Logger;
 
@@ -35,14 +34,12 @@ public class ExceptionUtil {
             ctx.channel().close();
             return;
         }
-        if (!client2Proxy || !ViaProxy.getConfig().getFrontend().shouldSuppressPacketErrors()) {
-            Logger.LOGGER.error("Caught unhandled netty exception", cause);
-            try {
-                if (proxyConnection != null) {
-                    proxyConnection.kickClient("§cAn unhandled error occurred in your connection and it has been closed.\n§aError details for report:§f" + ExceptionUtil.prettyPrint(cause));
-                }
-            } catch (Throwable ignored) {
+        Logger.LOGGER.error("Caught unhandled netty exception", cause);
+        try {
+            if (proxyConnection != null) {
+                proxyConnection.kickClient("§cAn unhandled error occurred in your connection and it has been closed.\n§aError details for report:§f" + ExceptionUtil.prettyPrint(cause));
             }
+        } catch (Throwable ignored) {
         }
         ctx.channel().close();
     }

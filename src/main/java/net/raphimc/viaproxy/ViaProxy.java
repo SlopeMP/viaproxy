@@ -40,7 +40,6 @@ import net.raphimc.viaproxy.protocoltranslator.viaproxy.ViaProxyConfig;
 import net.raphimc.viaproxy.proxy.client2proxy.Client2ProxyChannelInitializer;
 import net.raphimc.viaproxy.proxy.client2proxy.Client2ProxyHandler;
 import net.raphimc.viaproxy.proxy.session.ProxyConnection;
-import net.raphimc.viaproxy.saves.SaveManager;
 import net.raphimc.viaproxy.util.AddressUtil;
 import net.raphimc.viaproxy.util.logging.Logger;
 
@@ -54,7 +53,6 @@ public class ViaProxy {
 
     public static final LambdaManager EVENT_MANAGER = LambdaManager.threadSafe(new LambdaMetaFactoryGenerator(JavaBypass.TRUSTED_LOOKUP));
     private static /*final*/ File CWD;
-    private static /*final*/ SaveManager SAVE_MANAGER;
     private static /*final*/ ViaProxyConfig CONFIG;
     private static /*final*/ ChannelGroup CLIENT_CHANNELS;
 
@@ -70,16 +68,9 @@ public class ViaProxy {
         transformers.hookInstrumentation(instrumentation);
         loadNetty();
         ProtocolTranslator.init();
-        SAVE_MANAGER = new SaveManager();
-        CONFIG = new ViaProxyConfig();
-        CONFIG.getFrontend().setBindAddress(frontend);
-        CONFIG.getFrontend().setOnlineMode(online);
-        CONFIG.getFrontend().setHaProxy(haproxy);
-        CONFIG.getBackend().setAddress(backend);
-        CONFIG.getBackend().setVersion(com.viaversion.viaversion.api.protocol.version.ProtocolVersion.getProtocol(protocol));
-        CONFIG.getProxy().setPassthroughBungeeCordPlayerInfo(bungee);
-        CONFIG.getProxy().setRewriteTransferPackets(false);
-        CONFIG.getProxy().setRewriteHandshakePacket(false);
+        CONFIG = new ViaProxyConfig(frontend, backend,
+                com.viaversion.viaversion.api.protocol.version.ProtocolVersion.getProtocol(protocol),
+                online, bungee, haproxy);
         EVENT_MANAGER.call(new ViaProxyLoadedEvent());
     }
 
@@ -91,8 +82,8 @@ public class ViaProxy {
             Logger.LOGGER.info("Starting proxy server");
             currentProxyServer = new NetServer(new Client2ProxyChannelInitializer(() -> EVENT_MANAGER.call(new Client2ProxyHandlerCreationEvent(new Client2ProxyHandler(), false)).getHandler()));
             EVENT_MANAGER.call(new ProxyStartEvent());
-            Logger.LOGGER.info("Binding proxy server to {}", AddressUtil.toString(CONFIG.getFrontend().getBindAddress()));
-            currentProxyServer.bind(CONFIG.getFrontend().getBindAddress(), false);
+            Logger.LOGGER.info("Binding proxy server to {}", AddressUtil.toString(CONFIG.bind()));
+            currentProxyServer.bind(CONFIG.bind(), false);
         } catch (Throwable e) {
             currentProxyServer = null;
             throw e;
@@ -127,10 +118,6 @@ public class ViaProxy {
 
     public static File getCwd() {
         return CWD;
-    }
-
-    public static SaveManager getSaveManager() {
-        return SAVE_MANAGER;
     }
 
     public static ViaProxyConfig getConfig() {

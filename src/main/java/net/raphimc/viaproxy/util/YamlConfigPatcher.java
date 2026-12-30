@@ -17,34 +17,29 @@
  */
 package net.raphimc.viaproxy.util;
 
-import net.lenni0451.optconfig.MapConfigLoader;
-import net.lenni0451.optconfig.provider.ConfigProvider;
-
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class YamlConfigPatcher {
-
-    private final MapConfigLoader configLoader;
+    private final File file;
+    private final Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
     private final Map<String, Object> config;
 
-    public YamlConfigPatcher(final File file) throws IOException {
-        if (!file.exists()) {
-            Files.writeString(file.toPath(), "{}");
-        }
-
-        this.configLoader = new MapConfigLoader(ConfigProvider.file(file));
-        this.config = this.configLoader.load();
+    public YamlConfigPatcher(File file) throws IOException {
+        this.file = file;
+        Map<String, Object> loaded = file.exists() ? yaml.load(Files.readString(file.toPath())) : null;
+        config = loaded == null ? new LinkedHashMap<>() : loaded;
     }
 
-    public Map<String, Object> getConfig() {
-        return this.config;
-    }
+    public Map<String, Object> getConfig() { return config; }
 
     public void write() throws IOException {
-        this.configLoader.save(this.config);
+        Files.writeString(file.toPath(), yaml.dump(config));
     }
-
 }

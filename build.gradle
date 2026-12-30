@@ -1,33 +1,5 @@
-repositories {
-    maven {
-        name = "ViaVersion"
-        url = "https://repo.viaversion.com"
-
-        content {
-            includeGroupByRegex "com\\.viaversion(\\..+)?"
-            includeGroupByRegex "net\\.raphimc(\\..+)?"
-        }
-    }
-    maven {
-        name = "Lenni0451"
-        url = "https://maven.lenni0451.net/everything"
-
-        content {
-            includeGroupByRegex "net\\.lenni0451(\\..+)?"
-            includeGroupByRegex "net\\.raphimc(\\..+)?"
-        }
-    }
-    maven {
-        name = "Minecraft Libraries"
-        url = "https://libraries.minecraft.net"
-
-        content {
-            includeGroup "com.mojang"
-        }
-    }
-}
-
 dependencies {
+    compileOnly(project(':minestom')) { transitive = false }
     api "org.slf4j:slf4j-api:2.0.20"
     runtimeOnly "org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1"
     api "com.viaversion:viaversion-common:5.13.3-SNAPSHOT"
@@ -41,7 +13,6 @@ dependencies {
     api "org.apache.commons:commons-lang3:3.22.0"
     api "commons-io:commons-io:2.22.0"
     api "org.apache.logging.log4j:log4j-core:2.26.1"
-    annotationProcessor "org.apache.logging.log4j:log4j-core:2.26.1"
     api("com.mojang:authlib:9.0.75") {
         transitive = false
     }
@@ -50,9 +21,6 @@ dependencies {
     api "net.lenni0451.classtransform:additionalclassprovider:1.15.2-20261211.190714-2"
     api "net.lenni0451:Reflect:1.6.4"
     api "net.lenni0451:LambdaEvents:2.4.2"
-    api("net.lenni0451:MCPing:1.4.5-20260920.192552-4") {
-        exclude group: "com.google.code.gson", module: "gson"
-    }
     api "net.lenni0451.commons:unchecked:1.9.2"
     api("net.raphimc.netminecraft:core:3.1.9") {
         transitive = false
@@ -62,21 +30,15 @@ dependencies {
     }
     api "net.lenni0451.mcstructs:text:3.3.2"
     ["epoll", "kqueue", "io_uring"].each { runtimeOnly "io.netty:netty-transport-classes-$it:4.2.22.Final" }
-    api "io.netty:netty-handler-proxy:4.2.22.Final"
     api "io.netty:netty-codec-haproxy:4.2.22.Final"
-    api("net.raphimc:MinecraftAuth:5.0.3-20260923.192703-2") {
-        exclude group: "com.google.code.gson", module: "gson"
-    }
-    api "net.lenni0451.optconfig:cli:2.0.1-20261211.193424-2"
-
+    api "org.yaml:snakeyaml:2.5"
+    api "io.netty:netty-handler:4.2.22.Final"
 }
 
 apply plugin: 'com.gradleup.shadow'
 shadowJar {
     archiveFileName = 'proxy.jar'
     mergeServiceFiles()
-    transform(com.github.jengelman.gradle.plugins.shadow.transformers.Log4j2PluginsCacheFileTransformer)
-    filesMatching("**/Log4j2Plugins.dat") { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
     filesMatching('META-INF/services/**') { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', '**/module-info.class'
 }

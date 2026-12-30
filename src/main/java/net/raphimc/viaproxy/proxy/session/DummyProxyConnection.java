@@ -108,16 +108,6 @@ public class DummyProxyConnection extends ProxyConnection {
     }
 
     @Override
-    public UserOptions getUserOptions() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public void setUserOptions(UserOptions userOptions) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
     public ConnectionState getC2pConnectionState() {
         return ConnectionState.HANDSHAKING;
     }

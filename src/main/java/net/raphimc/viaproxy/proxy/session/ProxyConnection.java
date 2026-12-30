@@ -63,12 +63,22 @@ public class ProxyConnection extends NetClient {
 
     private HostAndPort clientHandshakeAddress;
     private GameProfile gameProfile;
+    private volatile GameProfile verifiedProfile;
+
+    public void authenticate(GameProfile profile) {
+        this.gameProfile = profile;
+        this.verifiedProfile = profile;
+    }
+
+    public java.util.UUID verifiedIdentity(String name) {
+        GameProfile profile = verifiedProfile;
+        return profile != null && profile.name().equals(name) ? profile.id() : null;
+    }
     private C2SLoginHelloPacket loginHelloPacket;
     private Key storedSecretKey;
     private AESEncryption pendingEncryption;
 
     private UserConnection userConnection;
-    private UserOptions userOptions;
 
     private ConnectionState c2pConnectionState = ConnectionState.HANDSHAKING;
     private ConnectionState p2sConnectionState = ConnectionState.HANDSHAKING;
@@ -94,7 +104,7 @@ public class ProxyConnection extends NetClient {
 
     @Override
     public void initialize(final TransportType transportType, final Bootstrap bootstrap) {
-        bootstrap.option(ChannelOption.CONNECT_TIMEOUT_MILLIS, ViaProxy.getConfig().getBackend().getConnectTimeout());
+        bootstrap.option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 8000);
         bootstrap.attr(PROXY_CONNECTION_ATTRIBUTE_KEY, this);
         bootstrap.group(net.raphimc.netminecraft.util.EventLoops.getClientEventLoop(TransportType.LOCAL))
                 .channel(io.netty.channel.local.LocalChannel.class)
@@ -192,14 +202,6 @@ public class ProxyConnection extends NetClient {
 
     public void setUserConnection(final UserConnection userConnection) {
         this.userConnection = userConnection;
-    }
-
-    public UserOptions getUserOptions() {
-        return this.userOptions;
-    }
-
-    public void setUserOptions(final UserOptions userOptions) {
-        this.userOptions = userOptions;
     }
 
     public ConnectionState getC2pConnectionState() {

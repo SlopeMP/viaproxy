@@ -18,80 +18,14 @@
 package net.raphimc.viaproxy.util;
 
 import com.google.common.net.HostAndPort;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
-import io.netty.channel.unix.DomainSocketAddress;
-import net.lenni0451.mcping.ServerAddress;
-import net.lenni0451.reflect.stream.RStream;
-import net.raphimc.netminecraft.util.MinecraftServerAddress;
-import net.raphimc.vialegacy.api.LegacyProtocolVersion;
-
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.util.ArrayList;
-import java.util.List;
 
-public class AddressUtil {
-
-    private static final List<AddressHandler> HANDLERS = new ArrayList<>();
-
-    public static void registerAddressHandler(final AddressHandler handler) {
-        HANDLERS.add(handler);
+public final class AddressUtil {
+    public static String toString(SocketAddress address) {
+        if (address instanceof InetSocketAddress inet) {
+            return HostAndPort.fromParts(inet.getHostString(), inet.getPort()).toString();
+        }
+        return address.toString();
     }
-
-    public static SocketAddress parse(final String serverAddress, final ProtocolVersion version) {
-        for (AddressHandler handler : HANDLERS) {
-            final SocketAddress address = handler.parse(serverAddress, version);
-            if (address != null) {
-                return address;
-            }
-        }
-        if (serverAddress.startsWith("file://") || serverAddress.startsWith("unix://")) { // Unix Socket
-            return new DomainSocketAddress(serverAddress.substring(serverAddress.indexOf("://") + 3));
-        } else { // IP Address
-            final HostAndPort hostAndPort = HostAndPort.fromString(serverAddress).withDefaultPort(ServerAddress.DEFAULT_JAVA_PORT);
-            if (hostAndPort.getHost().isBlank()) {
-                throw new IllegalArgumentException("Server address cannot be blank");
-            }
-
-            if (version == null || version.olderThan(LegacyProtocolVersion.r1_3_1tor1_3_2)) {
-                return new InetSocketAddress(hostAndPort.getHost(), hostAndPort.getPort());
-            } else {
-                return MinecraftServerAddress.ofResolved(hostAndPort.getHost(), hostAndPort.getPort());
-            }
-        }
-    }
-
-    public static String toString(final SocketAddress address) {
-        for (AddressHandler handler : HANDLERS) {
-            final String result = handler.format(address);
-            if (result != null) {
-                return result;
-            }
-        }
-        if (address instanceof DomainSocketAddress domainSocketAddress) {
-            return "unix://" + domainSocketAddress.path();
-        } else if (address instanceof InetSocketAddress inetSocketAddress) {
-            return HostAndPort.fromParts(inetSocketAddress.getHostString(), inetSocketAddress.getPort()).toString();
-        } else {
-            return address.toString();
-        }
-    }
-
-    /**
-     * Converts the netty domain socket address to a Java 16 unix domain socket address if possible
-     *
-     * @param address The netty domain socket address
-     * @return The Java 16 unix domain socket address or the original address if it is not a domain socket address
-     */
-    public static SocketAddress toJ16UnixSocketAddress(final SocketAddress address) {
-        try {
-            if (address instanceof DomainSocketAddress domainSocketAddress) {
-                return RStream.of("java.net.UnixDomainSocketAddress").methods().by("of", String.class).invokeArgs(domainSocketAddress.path());
-            }
-        } catch (Throwable ignored) {
-        }
-
-        return address;
-    }
-
 }

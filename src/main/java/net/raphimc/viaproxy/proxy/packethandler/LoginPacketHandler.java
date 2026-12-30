@@ -30,15 +30,12 @@ import net.raphimc.netminecraft.netty.crypto.AESEncryption;
 import net.raphimc.netminecraft.netty.crypto.CryptUtil;
 import net.raphimc.netminecraft.packet.Packet;
 import net.raphimc.netminecraft.packet.impl.login.*;
-import net.raphimc.vialegacy.api.LegacyProtocolVersion;
 import net.raphimc.vialegacy.api.util.GameProfileUtil;
-import net.raphimc.vialegacy.protocol.release.r1_6_4tor1_7_2_5.storage.ProtocolMetadataStorage;
 import net.raphimc.viaproxy.ViaProxy;
 import net.raphimc.viaproxy.plugins.events.ClientLoggedInEvent;
 import net.raphimc.viaproxy.plugins.events.ShouldVerifyOnlineModeEvent;
 import net.raphimc.viaproxy.proxy.LoginState;
 import net.raphimc.viaproxy.proxy.external_interface.AuthLibServices;
-import net.raphimc.viaproxy.proxy.external_interface.ExternalInterface;
 import net.raphimc.viaproxy.proxy.session.ProxyConnection;
 import net.raphimc.viaproxy.proxy.util.ChannelUtil;
 import net.raphimc.viaproxy.proxy.util.CloseAndReturn;
@@ -50,7 +47,6 @@ import java.math.BigInteger;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.MessageDigest;
-import java.security.PublicKey;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -88,13 +84,13 @@ public class LoginPacketHandler extends PacketHandler {
             }
 
             proxyConnection.setLoginHelloPacket(loginHelloPacket);
-            if (ViaProxy.getConfig().getFrontend().isOnlineMode() && loginHelloPacket.uuid != null) {
+            if (ViaProxy.getConfig().onlineMode() && loginHelloPacket.uuid != null) {
                 proxyConnection.setGameProfile(new GameProfile(loginHelloPacket.uuid, loginHelloPacket.name));
             } else {
                 proxyConnection.setGameProfile(new GameProfile(GameProfileUtil.getOfflinePlayerUuid(loginHelloPacket.name), loginHelloPacket.name));
             }
 
-            if (ViaProxy.getConfig().getFrontend().isOnlineMode() && !ViaProxy.EVENT_MANAGER.call(new ShouldVerifyOnlineModeEvent(this.proxyConnection)).isCancelled()) {
+            if (ViaProxy.getConfig().onlineMode() && !ViaProxy.EVENT_MANAGER.call(new ShouldVerifyOnlineModeEvent(this.proxyConnection)).isCancelled()) {
                 if (this.proxyConnection.getClientVersion().newerThanOrEqualTo(ProtocolVersion.v26_4)) {
                     this.clientKeyPair = SessionKeys26_4.createKeyPair();
                     this.clientSalt = SessionKeys26_4.createSalt();
@@ -104,7 +100,7 @@ public class LoginPacketHandler extends PacketHandler {
                 }
             } else {
                 ViaProxy.EVENT_MANAGER.call(new ClientLoggedInEvent(this.proxyConnection));
-                ExternalInterface.fillPlayerData(this.proxyConnection);
+                prepareLogin();
                 this.proxyConnection.getChannel().writeAndFlush(this.proxyConnection.getLoginHelloPacket()).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
             }
 
@@ -152,7 +148,7 @@ public class LoginPacketHandler extends PacketHandler {
                         Logger.u_err("auth", this.proxyConnection, "Invalid session");
                         this.proxyConnection.kickClient("§cInvalid session! Please restart minecraft (and the launcher) and try again.");
                     } else {
-                        this.proxyConnection.setGameProfile(profileResult.profile());
+                        this.proxyConnection.authenticate(profileResult.profile());
                     }
                     Logger.u_info("auth", this.proxyConnection, "Authenticated as " + this.proxyConnection.getGameProfile().id().toString());
                 } catch (CloseAndReturn ignored) {
@@ -174,7 +170,7 @@ public class LoginPacketHandler extends PacketHandler {
                         return;
                     }
                     ViaProxy.EVENT_MANAGER.call(new ClientLoggedInEvent(proxyConnection));
-                    ExternalInterface.fillPlayerData(this.proxyConnection);
+                    prepareLogin();
                     this.proxyConnection.getChannel().writeAndFlush(this.proxyConnection.getLoginHelloPacket()).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
                 });
             });
@@ -185,7 +181,7 @@ public class LoginPacketHandler extends PacketHandler {
             this.proxyConnection.getC2P().attr(MCPipeline.ENCRYPTION_ATTRIBUTE_KEY).set(this.clientEncryption);
             this.clientEncryption = null;
             ViaProxy.EVENT_MANAGER.call(new ClientLoggedInEvent(this.proxyConnection));
-            ExternalInterface.fillPlayerData(this.proxyConnection);
+            prepareLogin();
             this.proxyConnection.getChannel().writeAndFlush(this.proxyConnection.getLoginHelloPacket()).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
             return false;
         }
@@ -195,50 +191,8 @@ public class LoginPacketHandler extends PacketHandler {
 
     @Override
     public boolean handleP2S(Packet packet, List<ChannelFutureListener> listeners) throws GeneralSecurityException, ExecutionException, InterruptedException {
-        if (packet instanceof S2CLoginHelloPacket loginHelloPacket) {
-            if (this.proxyConnection.getClientVersion().newerThanOrEqualTo(ProtocolVersion.v26_4)) {
-                final KeyPair keyPair = SessionKeys26_4.createKeyPair();
-                final SessionKeys26_4 sessionKeys = SessionKeys26_4.create(false, keyPair, this.proxyConnection.getLoginHelloPacket().name,
-                        SessionKeys26_4.decodePublicKey(loginHelloPacket.publicKey), loginHelloPacket.serverId,
-                        this.proxyConnection.getServerVersion().getOriginalVersion(), loginHelloPacket.salt, loginHelloPacket.authenticate);
-                if (loginHelloPacket.authenticate) {
-                    ExternalInterface.joinServer(sessionKeys.authenticationDigest(), this.proxyConnection);
-                }
-                this.proxyConnection.setPendingEncryption(new AESEncryption(sessionKeys.clientboundCipher(Cipher.DECRYPT_MODE), sessionKeys.serverboundCipher(Cipher.ENCRYPT_MODE)));
-                final C2SLoginKeyPacket loginKey = new C2SLoginKeyPacket();
-                loginKey.publicKey = keyPair.getPublic().getEncoded();
-                loginKey.signature = sessionKeys.integrityDigest();
-                this.proxyConnection.getChannel().writeAndFlush(loginKey).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
-                return false;
-            }
-            final PublicKey publicKey = CryptUtil.decodeRsaPublicKey(loginHelloPacket.publicKey);
-            final SecretKey secretKey = CryptUtil.generateSecretKey();
-            final String serverHash = new BigInteger(CryptUtil.computeServerIdHash(loginHelloPacket.serverId, publicKey, secretKey)).toString(16);
-
-            boolean auth = this.proxyConnection.getClientVersion().olderThan(ProtocolVersion.v1_20_5) || loginHelloPacket.authenticate;
-            if (auth && this.proxyConnection.getServerVersion().olderThanOrEqualTo(LegacyProtocolVersion.r1_6_4)) {
-                auth = this.proxyConnection.getUserConnection().get(ProtocolMetadataStorage.class).isAuthenticate();
-            }
-            if (auth) {
-                ExternalInterface.joinServer(serverHash, this.proxyConnection);
-            }
-
-            final byte[] encryptedSecretKey = CryptUtil.encryptData(publicKey, secretKey.getEncoded());
-            final byte[] encryptedNonce = CryptUtil.encryptData(publicKey, loginHelloPacket.nonce);
-
-            final C2SLoginKeyPacket loginKey = new C2SLoginKeyPacket(encryptedSecretKey, encryptedNonce);
-            if (this.proxyConnection.getServerVersion().betweenInclusive(ProtocolVersion.v1_19, ProtocolVersion.v1_19_1) && this.proxyConnection.getLoginHelloPacket().key != null) {
-                ExternalInterface.signNonce(loginHelloPacket.nonce, loginKey, this.proxyConnection);
-            }
-            this.proxyConnection.getChannel().writeAndFlush(loginKey).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
-
-            if (this.proxyConnection.getServerVersion().newerThanOrEqualTo(ProtocolVersion.v1_7_2)) {
-                this.proxyConnection.getChannel().attr(MCPipeline.ENCRYPTION_ATTRIBUTE_KEY).set(new AESEncryption(secretKey));
-            } else {
-                this.proxyConnection.setKeyForPreNettyEncryption(secretKey);
-            }
-
-            return false;
+        if (packet instanceof S2CLoginHelloPacket) {
+            throw new IllegalStateException("Authentication must terminate at the frontend");
         } else if (packet instanceof S2CLoginApplyOptionsPacket applyOptionsPacket) {
             final ConnectionOptionsProvider provider = Via.getManager().getProviders().get(ConnectionOptionsProvider.class);
             final int threshold = this.proxyConnection.getPacketHandler(CompressionPacketHandler.class).getServerCompressionThreshold();
@@ -265,4 +219,9 @@ public class LoginPacketHandler extends PacketHandler {
         return true;
     }
 
+    private void prepareLogin() {
+        GameProfile profile = this.proxyConnection.getGameProfile();
+        this.proxyConnection.getLoginHelloPacket().name = profile.name();
+        this.proxyConnection.getLoginHelloPacket().uuid = profile.id();
+    }
 }
