@@ -29,6 +29,7 @@ repositories {
 
 dependencies {
     api "org.slf4j:slf4j-api:2.0.20"
+    runtimeOnly "org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1"
     api "com.viaversion:viaversion-common:5.13.3-SNAPSHOT"
     api "com.viaversion:viabackwards-common:5.13.3-SNAPSHOT"
     api "com.viaversion:viarewind-common:4.2.2-SNAPSHOT"
@@ -40,6 +41,7 @@ dependencies {
     api "org.apache.commons:commons-lang3:3.22.0"
     api "commons-io:commons-io:2.22.0"
     api "org.apache.logging.log4j:log4j-core:2.26.1"
+    annotationProcessor "org.apache.logging.log4j:log4j-core:2.26.1"
     api("com.mojang:authlib:9.0.75") {
         transitive = false
     }
@@ -59,6 +61,7 @@ dependencies {
         transitive = false
     }
     api "net.lenni0451.mcstructs:text:3.3.2"
+    ["epoll", "kqueue", "io_uring"].each { runtimeOnly "io.netty:netty-transport-classes-$it:4.2.22.Final" }
     api "io.netty:netty-handler-proxy:4.2.22.Final"
     api "io.netty:netty-codec-haproxy:4.2.22.Final"
     api("net.raphimc:MinecraftAuth:5.0.3-20260923.192703-2") {
@@ -72,6 +75,8 @@ apply plugin: 'com.gradleup.shadow'
 shadowJar {
     archiveFileName = 'proxy.jar'
     mergeServiceFiles()
+    transform(com.github.jengelman.gradle.plugins.shadow.transformers.Log4j2PluginsCacheFileTransformer)
+    filesMatching("**/Log4j2Plugins.dat") { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
     filesMatching('META-INF/services/**') { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', '**/module-info.class'
 }

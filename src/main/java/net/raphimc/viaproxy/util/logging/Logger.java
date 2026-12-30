@@ -22,7 +22,6 @@ import net.raphimc.viaproxy.proxy.session.ProxyConnection;
 import net.raphimc.viaproxy.util.AddressUtil;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.core.config.plugins.util.PluginManager;
 
 import java.io.PrintStream;
 import java.net.SocketAddress;
@@ -30,9 +29,6 @@ import java.util.Locale;
 
 public class Logger {
 
-    static {
-        PluginManager.addPackage("net.raphimc.viaproxy.util.logging");
-    }
 
     public static final org.apache.logging.log4j.Logger LOGGER = LogManager.getLogger("ViaProxy");
 
